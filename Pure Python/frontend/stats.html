@@ -1,0 +1,69 @@
+<div class="container">
+    <div class="stats-overview">
+        <div class="stat-card">
+            <h3>累计录入条数</h3>
+            <div class="number">[[ totalCount ]]</div>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h2>🏢 部门贡献排行 (按明细条数)</h2>
+            <table>
+                <thead>
+                <tr>
+                    <th>部门</th>
+                    <th>贡献条数</th>
+                    <th>占比</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr v-for="item in deptStats">
+                    <td>[[ item.department || '其他' ]]</td>
+                    <td class="bold">[[ item.count ]]</td>
+                    <td>
+                        <div class="progress-bar" :style="{width: (item.count/totalCount*100) + '%'}"></div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2>👷 工程师贡献榜</h2>
+            <div class="rank-list">
+                <div v-for="(item, index) in engStats" class="rank-item">
+                    <span class="badge">[[ index + 1 ]]</span>
+                    <span class="name">[[ item.engineer_name ]]</span>
+                    <span class="count">[[ item.count ]] 条</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        delimiters: ['[[', ']]'],
+        data: {
+            deptStats: [],
+            engStats: [],
+            totalCount: 0
+        },
+        mounted() {
+            this.getStats();
+        },
+        methods: {
+            async getStats() {
+                const res = await axios.get('/api/stats');
+                if (res.data.code === 200) {
+                    this.deptStats = res.data.data.deptStats;
+                    this.engStats = res.data.data.engStats;
+                    // 计算总条数
+                    this.totalCount = this.deptStats.reduce((sum, item) => sum + parseInt(item.count), 0);
+                }
+            }
+        }
+    });
+</script>

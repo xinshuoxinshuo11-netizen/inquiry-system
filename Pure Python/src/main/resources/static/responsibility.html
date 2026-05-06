@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>责任台账 - 询价复用系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <nav class="navbar">
+            <div class="brand">询价复用系统 (Demo)</div>
+            <div class="links">
+                <a href="/">智能助手</a>
+                <a href="/search_page">历史检索</a>
+                <a href="/upload_page">上传归档</a>
+                <a href="/stats_page">统计台账</a>
+                <a href="/responsibility" class="active">责任台账</a>
+                <a href="/admin">数据清洗</a>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div class="card">
+                <h2>责任台账管理</h2>
+                <p class="muted">管理应上传名单，查看未上传的部门和工程师</p>
+                
+                <div class="tabs">
+                    <button @click="activeTab = 'missing'" :class="['tab-btn', { active: activeTab === 'missing' }]">
+                        未上传名单
+                    </button>
+                    <button @click="activeTab = 'required'" :class="['tab-btn', { active: activeTab === 'required' }]">
+                        应上传名单
+                    </button>
+                </div>
+
+                <!-- 未上传名单 -->
+                <div v-if="activeTab === 'missing'" class="tab-content">
+                    <div class="action-bar">
+                        <button @click="loadMissingUploaders" class="btn-primary">刷新未上传名单</button>
+                        <span v-if="missingData.totalMissing !== undefined" class="info-text">
+                            共 {{ missingData.totalMissing }} 个未上传 / {{ missingData.totalRequired }} 个应上传
+                        </span>
+                    </div>
+                    
+                    <div v-if="missingData.missingUploaders && missingData.missingUploaders.length > 0">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>部门</th>
+                                    <th>工程师</th>
+                                    <th>备注</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="(item, index) in missingData.missingUploaders" :key="index">
+                                    <td>{{ item.department }}</td>
+                                    <td>{{ item.engineerName }}</td>
+                                    <td>{{ item.remark || '—' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div v-else-if="missingData.totalMissing === 0" class="empty-state">
+                        <p>🎉 所有应上传的部门和工程师都已上传数据！</p>
+                    </div>
+                </div>
+
+                <!-- 应上传名单 -->
+                <div v-if="activeTab === 'required'" class="tab-content">
+                    <div class="action-bar">
+                        <button @click="showAddForm = true" class="btn-primary">添加应上传名单</button>
+                        <button @click="loadRequiredUploaders" class="btn-secondary">刷新列表</button>
+                        <span v-if="requiredData.total !== undefined" class="info-text">
+                            共 {{ requiredData.total }} 条记录
+                        </span>
+                    </div>
+                    
+                    <!-- 添加表单 -->
+                    <div v-if="showAddForm" class="add-form">
+                        <h3>添加应上传名单</h3>
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label>部门名称 *</label>
+                                <input v-model="newUploader.department" placeholder="请输入部门名称">
+                            </div>
+                            <div class="form-group">
+                                <label>工程师姓名 *</label>
+                                <input v-model="newUploader.engineerName" placeholder="请输入工程师姓名">
+                            </div>
+                            <div class="form-group">
+                                <label>备注</label>
+                                <input v-model="newUploader.remark" placeholder="请输入备注信息">
+                            </div>
+                        </div>
+                        <div class="form-actions">
+                            <button @click="addRequiredUploader" :disabled="!newUploader.department || !newUploader.engineerName" class="btn-primary">
+                                确认添加
+                            </button>
+                            <button @click="showAddForm = false" class="btn-secondary">取消</button>
+                        </div>
+                    </div>
+                    
+                    <!-- 应上传名单列表 -->
+                    <div v-if="requiredData.requiredUploaders && requiredData.requiredUploaders.length > 0">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>部门</th>
+                                    <th>工程师</th>
+                                    <th>备注</th>
+                                    <th>创建时间</th>
+                                    <th>状态</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="item in requiredData.requiredUploaders" :key="item.id">
+                                    <td>{{ item.department }}</td>
+                                    <td>{{ item.engineerName }}</td>
+                                    <td>{{ item.remark || '—' }}</td>
+                                    <td>{{ formatDate(item.createTime) }}</td>
+                                    <td>
+                                        <span :class="['status-badge', item.enabled ? 'enabled' : 'disabled']">
+                                            {{ item.enabled ? '启用' : '禁用' }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <button @click="removeRequiredUploader(item.id)" class="btn-danger btn-sm">删除</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div v-else class="empty-state">
+                        <p>暂无应上传名单，请点击上方按钮添加。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            delimiters: ['[[', ']]'],
+            data: {
+                activeTab: 'missing',
+                showAddForm: false,
+                missingData: {},
+                requiredData: {},
+                newUploader: {
+                    department: '',
+                    engineerName: '',
+                    remark: ''
+                }
+            },
+            mounted() {
+                this.loadMissingUploaders();
+                this.loadRequiredUploaders();
+            },
+            methods: {
+                async loadMissingUploaders() {
+                    try {
+                        const response = await axios.get('/api/missing-uploaders');
+                        this.missingData = response.data;
+                    } catch (error) {
+                        alert('加载未上传名单失败：' + error.message);
+                    }
+                },
+                async loadRequiredUploaders() {
+                    try {
+                        const response = await axios.get('/api/required-uploaders');
+                        this.requiredData = response.data;
+                    } catch (error) {
+                        alert('加载应上传名单失败：' + error.message);
+                    }
+                },
+                async addRequiredUploader() {
+                    try {
+                        const formData = new FormData();
+                        formData.append('department', this.newUploader.department);
+                        formData.append('engineerName', this.newUploader.engineerName);
+                        if (this.newUploader.remark) {
+                            formData.append('remark', this.newUploader.remark);
+                        }
+                        
+                        const response = await axios.post('/api/required-uploader', formData);
+                        if (response.data.code === 200) {
+                            alert('添加成功！');
+                            this.showAddForm = false;
+                            this.newUploader = { department: '', engineerName: '', remark: '' };
+                            this.loadRequiredUploaders();
+                        } else {
+                            alert('添加失败：' + response.data.message);
+                        }
+                    } catch (error) {
+                        alert('添加失败：' + error.message);
+                    }
+                },
+                async removeRequiredUploader(id) {
+                    if (!confirm('确定要删除这条应上传名单吗？')) {
+                        return;
+                    }
+                    
+                    try {
+                        const response = await axios.delete(`/api/required-uploader/${id}`);
+                        if (response.data.code === 200) {
+                            alert('删除成功！');
+                            this.loadRequiredUploaders();
+                        } else {
+                            alert('删除失败：' + response.data.message);
+                        }
+                    } catch (error) {
+                        alert('删除失败：' + error.message);
+                    }
+                },
+                formatDate(dateString) {
+                    if (!dateString) return '—';
+                    const date = new Date(dateString);
+                    return date.toLocaleString('zh-CN', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                }
+            }
+        });
+    </script>
+
+    <style>
+        .tabs {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 2px solid #e9ecef;
+        }
+        
+        .tab-btn {
+            padding: 0.75rem 1.5rem;
+            background: none;
+            border: none;
+            border-bottom: 2px solid transparent;
+            cursor: pointer;
+            font-size: 1rem;
+            color: #6c757d;
+            transition: all 0.3s;
+        }
+        
+        .tab-btn:hover {
+            color: #007bff;
+        }
+        
+        .tab-btn.active {
+            color: #007bff;
+            border-bottom-color: #007bff;
+            font-weight: bold;
+        }
+        
+        .tab-content {
+            min-height: 400px;
+        }
+        
+        .action-bar {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+        
+        .info-text {
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+        
+        .add-form {
+            background: #f8f9fa;
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+            border: 1px solid #e9ecef;
+        }
+        
+        .add-form h3 {
+            margin-top: 0;
+            margin-bottom: 1rem;
+            color: #495057;
+        }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+        
+        .data-table th {
+            background: #f8f9fa;
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 2px solid #dee2e6;
+            font-weight: bold;
+            color: #495057;
+        }
+        
+        .data-table td {
+            padding: 0.75rem;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .data-table tr:hover {
+            background: #f8f9fa;
+        }
+        
+        .status-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+        
+        .status-badge.enabled {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-badge.disabled {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .btn-primary {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            background: #0056b3;
+        }
+        
+        .btn-primary:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        
+        .btn-secondary:hover {
+            background: #545b62;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 0.25rem 0.75rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+        
+        .btn-danger:hover {
+            background: #c82333;
+        }
+        
+        .btn-sm {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.8rem;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: #6c757d;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 2px dashed #dee2e6;
+        }
+        
+        .empty-state p {
+            margin: 0;
+            font-size: 1.1rem;
+        }
+    </style>
+</body>
+</html>

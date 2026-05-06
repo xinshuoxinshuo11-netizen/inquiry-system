@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>统计台账 - 询价复用系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <nav class="navbar">
+            <div class="brand">询价复用系统 (Demo)</div>
+            <div class="links">
+                <a href="/">智能助手</a>
+                <a href="/search_page">历史检索</a>
+                <a href="/upload_page">上传归档</a>
+                <a href="/stats_page" class="active">统计台账</a>
+                <a href="/admin">数据清洗</a>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div class="card">
+                <h2>部门上传统计</h2>
+                <div v-if="deptStats.length > 0">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>部门名称</th>
+                                <th>上传总数 (份)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(item, index) in deptStats" :key="index">
+                                <td>[[ item.department || '未知部门' ]]</td>
+                                <td style="font-weight: bold; color: #3498db;">[[ item.count ]]</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div v-else style="color: #999; padding: 1rem;">暂无部门统计记录</div>
+            </div>
+
+            <div class="card">
+                <h2>工程师上传统计</h2>
+                <div v-if="engStats.length > 0">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>工程师姓名</th>
+                                <th>上传总数 (份)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(item, index) in engStats" :key="index">
+                                <td>[[ item.engineer_name || '未署名' ]]</td>
+                                <td style="font-weight: bold; color: #3498db;">[[ item.count ]]</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div v-else style="color: #999; padding: 1rem;">暂无工程师统计记录</div>
+            </div>
+
+            <div class="card">
+                <h2>上传人统计</h2>
+                <div v-if="userStats.length > 0">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>上传人</th>
+                                <th>上传总数 (份)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(item, index) in userStats" :key="index">
+                                <td>[[ item.upload_user || '未署名' ]]</td>
+                                <td style="font-weight: bold; color: #3498db;">[[ item.count ]]</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div v-else style="color: #999; padding: 1rem;">暂无上传人统计记录</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            delimiters: ['[[', ']]'],
+            data: {
+                deptStats: [],
+                engStats: [],
+                userStats: []
+            },
+            mounted() {
+                this.getStats();
+            },
+            methods: {
+                async getStats() {
+                    try {
+                        const res = await axios.get('/api/stats');
+                        if (res.data.code === 200) {
+                            this.deptStats = res.data.data.deptStats;
+                            this.engStats = res.data.data.engStats;
+                            this.userStats = res.data.data.userStats || [];
+                        }
+                    } catch (e) {
+                        console.error('统计异常：' + e.message);
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Java/Maven target
+target/
+
+# Logs
+*.log
+
+# Environment variables
+.env
+
+# Claude config
+.claude/
+
+# Uploaded files
+**/uploads/
+
+# Sample data
+**/sample_data/

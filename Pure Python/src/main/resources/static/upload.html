@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>上传归档 - 询价复用系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <nav class="navbar">
+            <div class="brand">询价复用系统 (Demo)</div>
+            <div class="links">
+                <a href="/">智能助手</a>
+                <a href="/search_page">历史检索</a>
+                <a href="/upload_page" class="active">上传归档</a>
+                <a href="/stats_page">统计台账</a>
+                <a href="/responsibility">责任台账</a>
+                <a href="/admin">数据清洗</a>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div class="card">
+                <h2>Excel 智能上传</h2>
+                <p style="color: #7f8c8d; font-size: 0.9rem;">请使用统一模板。上传后 AI 会自动清洗材料名称并入库。</p>
+                
+                <div class="form-group">
+                    <label>选择文件 (.xlsx)</label>
+                    <input type="file" ref="fileInput" @change="onFileChange" accept=".xlsx">
+                </div>
+
+                <div class="form-group">
+                    <label>上传人 (必填)</label>
+                    <input v-model="uploadInfo.upload_user" placeholder="输入您的姓名">
+                </div>
+
+                <div class="form-group">
+                    <label>所属部门</label>
+                    <input v-model="uploadInfo.department" placeholder="如：采购部">
+                </div>
+
+                <div class="form-group">
+                    <label>负责工程师</label>
+                    <input v-model="uploadInfo.engineer_name" placeholder="填报工程师">
+                </div>
+
+                <div class="form-group">
+                    <label>批次号/项目号</label>
+                    <input v-model="uploadInfo.batch_no" placeholder="如：XJ-2026-001">
+                </div>
+
+                <button @click="doUpload" :disabled="!uploadInfo.upload_user || !file || loading">
+                    [[ loading ? '正在上传解析...' : '确认上传并入库' ]]
+                </button>
+            </div>
+        </div>
+
+        <!-- 重复记录警告显示 -->
+        <div v-if="uploadResult && uploadResult.hasDuplicates" class="card warning-card">
+            <h3>⚠️ 重复记录提醒</h3>
+            <p>系统发现 <strong>{{ uploadResult.duplicateWarnings.length }}</strong> 条重复记录，已自动处理。</p>
+            <div class="duplicate-list">
+                <div v-for="(warning, index) in uploadResult.duplicateWarnings" :key="index" class="duplicate-item">
+                    <div class="duplicate-header">重复记录 #{{ index + 1 }}</div>
+                    <div class="duplicate-details">
+                        <div><strong>材料名称：</strong>{{ warning.materialName }}</div>
+                        <div><strong>规格型号：</strong>{{ warning.specification || '—' }}</div>
+                        <div><strong>地区：</strong>{{ warning.region || '—' }}</div>
+                        <div><strong>单价：</strong>￥{{ warning.price }}</div>
+                        <div><strong>报价日期：</strong>{{ warning.quoteDate || '—' }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            delimiters: ['[[', ']]'],
+            data: {
+                file: null,
+                uploadInfo: {
+                    upload_user: '',
+                    department: '',
+                    engineer_name: '',
+                    batch_no: ''
+                },
+                loading: false,
+                uploadResult: null
+            },
+            methods: {
+                onFileChange(e) {
+                    this.file = e.target.files[0];
+                },
+                async doUpload() {
+                    this.loading = true;
+                    this.uploadResult = null;
+                    const formData = new FormData();
+                    formData.append('file', this.file);
+                    for (let key in this.uploadInfo) {
+                        formData.append(key, this.uploadInfo[key]);
+                    }
+
+                    try {
+                        const res = await axios.post('/api/upload', formData);
+                        if (res.data.code === 200) {
+                            this.uploadResult = res.data;
+                            
+                            if (res.data.hasDuplicates) {
+                                alert('上传成功！已解析 ' + res.data.recordCount + ' 条数据，发现 ' + res.data.duplicateWarnings.length + ' 条重复记录。');
+                            } else {
+                                alert('上传成功！已解析 ' + res.data.recordCount + ' 条数据。');
+                            }
+                            
+                            this.file = null;
+                            this.$refs.fileInput.value = '';
+                        } else {
+                            alert('错误：' + res.data.msg);
+                        }
+                    } catch (e) {
+                        const msg = (e && e.response && e.response.data && (e.response.data.msg || e.response.data.reply)) ? (e.response.data.msg || e.response.data.reply) : e.message;
+                        alert('上传失败：' + msg);
+                    } finally {
+                        this.loading = false;
+                    }
+                }
+            }
+        });
+    </script>
+
+    <style>
+        .warning-card {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 8px;
+            margin-top: 1.5rem;
+            padding: 1.5rem;
+        }
+        
+        .warning-card h3 {
+            color: #856404;
+            margin-top: 0;
+            margin-bottom: 1rem;
+        }
+        
+        .warning-card p {
+            color: #856404;
+            margin-bottom: 1rem;
+        }
+        
+        .duplicate-list {
+            max-height: 400px;
+            overflow-y: auto;
+            background: white;
+            border-radius: 4px;
+            padding: 1rem;
+        }
+        
+        .duplicate-item {
+            border: 1px solid #e9ecef;
+            border-radius: 4px;
+            margin-bottom: 1rem;
+            padding: 1rem;
+            background: #f8f9fa;
+        }
+        
+        .duplicate-item:last-child {
+            margin-bottom: 0;
+        }
+        
+        .duplicate-header {
+            font-weight: bold;
+            color: #dc3545;
+            margin-bottom: 0.5rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        .duplicate-details {
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .duplicate-details div {
+            margin-bottom: 0.25rem;
+        }
+        
+        .duplicate-details strong {
+            color: #495057;
+            min-width: 80px;
+            display: inline-block;
+        }
+    </style>
+</body>
+</html>

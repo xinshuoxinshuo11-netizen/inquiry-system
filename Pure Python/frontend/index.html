@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>AI 造价助手 - 询价复用系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <nav class="navbar">
+            <div class="brand">询价复用系统 (Demo)</div>
+            <div class="links">
+                <a href="/">智能助手</a>
+                <a href="/search_page">历史检索</a>
+                <a href="/upload_page">上传归档</a>
+                <a href="/stats_page">统计台账</a>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div class="chat-container card">
+                <div class="chat-messages" ref="chatBox">
+                    <div v-for="(msg, index) in messages" :key="index" :class="['message', msg.role]">
+                        <div class="bubble">
+                            <div v-html="msg.content"></div>
+                            <!-- 模拟 AI 返回的图表占位 -->
+                            <div v-if="msg.chartData" class="chart-box">
+                                <div style="font-weight: bold; margin-bottom: 5px;">价格趋势图: [[ msg.chartData.material ]] ([[ msg.chartData.region ]])</div>
+                                <div style="height: 100px; display: flex; align-items: flex-end; justify-content: space-around; padding: 10px;">
+                                    <div v-for="val in msg.chartData.data" :key="val" :style="{ height: (val/4000*100) + '%', width: '15%', backgroundColor: '#3498db' }"></div>
+                                </div>
+                                <div style="font-size: 10px;">近 5 次报价数据点可视化</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="chat-input">
+                    <input v-model="userInput" @keyup.enter="sendMessage" placeholder="问问造价助手：德阳螺纹钢趋势如何？" :disabled="loading">
+                    <button @click="sendMessage" :disabled="loading">发送</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            delimiters: ['[[', ']]'],
+            data: {
+                userInput: '',
+                messages: [
+                    { role: 'ai', content: '您好！我是您的工程造价 AI 助手。我可以帮您快速检索历史价格、分析波动趋势或查看上传记录。' }
+                ],
+                loading: false
+            },
+            methods: {
+                async sendMessage() {
+                    if (!this.userInput.trim() || this.loading) return;
+                    const text = this.userInput;
+                    this.messages.push({ role: 'user', content: text });
+                    this.userInput = '';
+                    this.loading = true;
+                    this.scrollToBottom();
+
+                    try {
+                        const res = await axios.post('/api/chat', { message: text });
+                        if (res.data.code === 200) {
+                            this.messages.push({ 
+                                role: 'ai', 
+                                content: res.data.reply,
+                                chartData: res.data.chartData 
+                            });
+                        }
+                    } catch (e) {
+                        this.messages.push({ role: 'ai', content: '连接后端异常，请检查 Flask 是否运行。' });
+                    } finally {
+                        this.loading = false;
+                        this.scrollToBottom();
+                    }
+                },
+                scrollToBottom() {
+                    this.$nextTick(() => {
+                        const chatBox = this.$refs.chatBox;
+                        chatBox.scrollTop = chatBox.scrollHeight;
+                    });
+                }
+            }
+        });
+    </script>
+</body>
+</html>

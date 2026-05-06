@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>历史检索 - 询价复用系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <nav class="navbar">
+            <div class="brand">询价复用系统 (Demo)</div>
+            <div class="links">
+                <a href="/">智能助手</a>
+                <a href="/search_page">历史检索</a>
+                <a href="/upload_page">上传归档</a>
+                <a href="/stats_page">统计台账</a>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div class="card">
+                <h2>多维历史检索</h2>
+                <div style="display: flex; gap: 10px; margin-bottom: 1.5rem;">
+                    <input v-model="searchParams.material" placeholder="输入材料名称" style="flex: 1;">
+                    <input v-model="searchParams.city" placeholder="输入地区" style="flex: 1;">
+                    <button @click="doSearch">立即检索</button>
+                </div>
+
+                <div v-if="results.length > 0">
+                    <table style="font-size: 0.9rem;">
+                        <thead>
+                            <tr>
+                                <th>材料名称</th>
+                                <th>单价 (元)</th>
+                                <th>规格</th>
+                                <th>地区</th>
+                                <th>报价日期</th>
+                                <th>填报人</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(item, index) in results" :key="index">
+                                <td style="font-weight: bold;">[[ item.material_name_raw ]]</td>
+                                <td style="color: #e74c3c; font-weight: bold;">￥[[ item.price ]]</td>
+                                <td>[[ item.specification_raw || '—' ]]</td>
+                                <td>[[ item.region_city || '—' ]]</td>
+                                <td>[[ item.quote_date || '—' ]]</td>
+                                <td>[[ item.engineer_name || '—' ]] ([[ item.department || '—' ]])</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div v-else style="text-align: center; color: #999; padding: 2rem;">
+                    请输入条件并点击检索，查看历史复用记录
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            delimiters: ['[[', ']]'],
+            data: {
+                searchParams: { material: '', city: '' },
+                results: []
+            },
+            mounted() {
+                this.doSearch(); // 页面加载时自动获取数据
+            },
+            methods: {
+                async doSearch() {
+                    try {
+                        const res = await axios.get('/api/search', { params: this.searchParams });
+                        if (res.data.code === 200) {
+                            this.results = res.data.data;
+                        }
+                    } catch (e) {
+                        alert('检索异常：' + e.message);
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

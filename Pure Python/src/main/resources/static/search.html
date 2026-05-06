@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>历史检索 - 询价复用系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <nav class="navbar">
+            <div class="brand">询价复用系统 (Demo)</div>
+            <div class="links">
+                <a href="/">智能助手</a>
+                <a href="/search_page" class="active">历史检索</a>
+                <a href="/upload_page">上传归档</a>
+                <a href="/stats_page">统计台账</a>
+                <a href="/responsibility">责任台账</a>
+                <a href="/admin">数据清洗</a>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div class="card">
+                <h2>多维历史检索</h2>
+                <div class="form-grid">
+                    <div>
+                        <input list="materials" v-model="searchParams.material" placeholder="材料名称">
+                        <datalist id="materials">
+                            <option v-for="m in options.materials" :key="m" :value="m"></option>
+                        </datalist>
+                    </div>
+                    <div>
+                        <input list="regions" v-model="searchParams.city" placeholder="地区">
+                        <datalist id="regions">
+                            <option v-for="m in options.regions" :key="m" :value="m"></option>
+                        </datalist>
+                    </div>
+                    <input v-model="searchParams.spec" placeholder="规格">
+                    <input v-model="searchParams.engineer" placeholder="填报人">
+                    <input v-model="searchParams.minPrice" placeholder="最低价(元)">
+                    <input v-model="searchParams.maxPrice" placeholder="最高价(元)">
+                </div>
+                <div class="form-grid form-grid-2">
+                    <input v-model="searchParams.startDate" placeholder="开始日期 yyyy-MM-dd">
+                    <input v-model="searchParams.endDate" placeholder="结束日期 yyyy-MM-dd">
+                </div>
+                <div class="form-actions">
+                    <button @click="doSearch">立即检索</button>
+                </div>
+
+                <div v-if="results.length > 0">
+                    <table style="font-size: 0.9rem;">
+                        <thead>
+                            <tr>
+                                <th>材料名称</th>
+                                <th>单价 (元)</th>
+                                <th>规格</th>
+                                <th>地区</th>
+                                <th>报价日期</th>
+                                <th>填报人</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(item, index) in results" :key="index">
+                                <td style="font-weight: bold;">[[ item.materialNameRaw ]]</td>
+                                <td style="color: #e74c3c; font-weight: bold;">￥[[ item.price ]]</td>
+                                <td>[[ item.specificationRaw || '—' ]]</td>
+                                <td>[[ item.regionCity || '—' ]]</td>
+                                <td>[[ item.quoteDate || '—' ]]</td>
+                                <td>[[ item.engineerName || '—' ]] ([[ item.department || '—' ]])</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div v-else style="text-align: center; color: #999; padding: 2rem;">
+                    请输入条件并点击检索，查看历史复用记录
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            delimiters: ['[[', ']]'],
+            data: {
+                searchParams: { material: '', city: '', minPrice:'', maxPrice:'', spec:'', startDate:'', endDate:'', engineer:'' },
+                results: [],
+                options: { materials: [], regions: [] }
+            },
+            mounted() {
+                this.doSearch(); // 页面加载时自动获取数据
+                this.loadOptions();
+            },
+            methods: {
+                async loadOptions() {
+                    try {
+                        const [mats, regs] = await Promise.all([
+                            axios.get('/api/options', { params: { type: 'material' } }),
+                            axios.get('/api/options', { params: { type: 'region' } }),
+                        ]);
+                        if (mats.data.code === 200) this.options.materials = mats.data.data;
+                        if (regs.data.code === 200) this.options.regions = regs.data.data;
+                    } catch (e) {}
+                },
+                async doSearch() {
+                    try {
+                        const res = await axios.get('/api/search', { params: this.searchParams });
+                        if (res.data.code === 200) {
+                            this.results = res.data.data;
+                        }
+                    } catch (e) {
+                        alert('检索异常：' + e.message);
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

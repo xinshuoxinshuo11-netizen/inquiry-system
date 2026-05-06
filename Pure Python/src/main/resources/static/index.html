@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>AI 造价助手 - 询价复用系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <nav class="navbar">
+            <div class="brand">询价复用系统 (Demo)</div>
+            <div class="links">
+                <a href="/">智能助手</a>
+                <a href="/search_page">历史检索</a>
+                <a href="/upload_page">上传归档</a>
+                <a href="/stats_page">统计台账</a>
+                <a href="/responsibility">责任台账</a>
+                <a href="/admin">数据清洗</a>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div class="chat-container card">
+                <div class="chat-messages" ref="chatBox">
+                    <div v-for="(msg, index) in messages" :key="index" :class="['message', msg.role]">
+                        <div class="bubble">
+                            <div v-html="msg.content"></div>
+                            <!-- 模拟 AI 返回的图表占位 -->
+                            <div v-if="msg.chartData" class="chart-box">
+                                <div style="font-weight: bold; margin-bottom: 5px;">[[ msg.chartData.title || '价格趋势图' ]]: [[ msg.chartData.material ]] ([[ msg.chartData.region ]])</div>
+                                <div style="height: 160px; position: relative;">
+                                    <canvas :id="'chart-' + index" width="900" height="160" style="width:100%; height:160px;"></canvas>
+                                </div>
+                                <div v-if="msg.trendTable && msg.trendTable.length" style="margin-top:10px; overflow:auto; max-height:260px;">
+                                    <table style="width:100%; font-size:12px; border-collapse: collapse;">
+                                        <thead>
+                                            <tr>
+                                                <th style="text-align:left; border-bottom:1px solid #eee; padding:6px;">日期</th>
+                                                <th style="text-align:left; border-bottom:1px solid #eee; padding:6px;">均价</th>
+                                                <th style="text-align:left; border-bottom:1px solid #eee; padding:6px;">样本数</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr v-for="row in msg.trendTable" :key="row.date">
+                                                <td style="border-bottom:1px solid #f3f3f3; padding:6px;">[[ row.date ]]</td>
+                                                <td style="border-bottom:1px solid #f3f3f3; padding:6px;">[[ row.price ]]</td>
+                                                <td style="border-bottom:1px solid #f3f3f3; padding:6px;">[[ row.count ]]</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="chat-input">
+                    <input v-model="userInput" @keyup.enter="sendMessage" placeholder="问问造价助手：德阳螺纹钢趋势如何？" :disabled="loading">
+                    <button @click="sendMessage" :disabled="loading">发送</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            delimiters: ['[[', ']]'],
+            data: {
+                userInput: '',
+                messages: [
+                    { role: 'ai', content: '您好！我是您的工程造价 AI 助手。我可以帮您快速检索历史价格、分析波动趋势或查看上传记录。' }
+                ],
+                loading: false
+            },
+            methods: {
+                async sendMessage() {
+                    if (!this.userInput.trim() || this.loading) return;
+                    const text = this.userInput;
+                    this.messages.push({ role: 'user', content: text });
+                    this.userInput = '';
+                    this.loading = true;
+                    this.scrollToBottom();
+
+                    // 构建包含上下文的 Prompt
+                    const history = this.messages.slice(-5).map(m => (m.role === 'user' ? '用户：' : '助手：') + m.content).join('\n');
+                    const fullPrompt = history + '\n用户最新问题：' + text;
+
+                    try {
+                        const res = await axios.post('/api/chat', { message: fullPrompt });
+                        if (res.data.code === 200 || res.data.reply) {
+                            this.messages.push({ 
+                                role: 'ai', 
+                                content: res.data.reply,
+                                chartData: res.data.chartData,
+                                trendTable: res.data.trendTable
+                            });
+                        } else if (res.data.code === 500) {
+                            this.messages.push({ role: 'ai', content: res.data.reply });
+                        }
+                    } catch (e) {
+                        this.messages.push({ role: 'ai', content: '连接后端异常，请确保 Java 服务和 Ollama 均已运行。' });
+                    } finally {
+                        this.loading = false;
+                        this.scrollToBottom();
+                    }
+                },
+                scrollToBottom() {
+                    this.$nextTick(() => {
+                        const chatBox = this.$refs.chatBox;
+                        chatBox.scrollTop = chatBox.scrollHeight;
+                    });
+                }
+                ,
+                renderLineChart(canvasId, labels, series) {
+                    const canvas = document.getElementById(canvasId);
+                    if (!canvas) return;
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                    const padding = 40;
+                    const w = canvas.width - padding * 2;
+                    const h = canvas.height - padding * 2;
+                    const points = series.map(v => Number(v || 0));
+                    const maxV = Math.max(...points, 1);
+                    const minV = Math.min(...points, 0);
+                    const range = Math.max(maxV - minV, 1);
+
+                    // axes
+                    ctx.strokeStyle = '#ddd';
+                    ctx.beginPath();
+                    ctx.moveTo(padding, padding);
+                    ctx.lineTo(padding, padding + h);
+                    ctx.lineTo(padding + w, padding + h);
+                    ctx.stroke();
+
+                    // line
+                    ctx.strokeStyle = '#3498db';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    for (let i = 0; i < points.length; i++) {
+                        const x = padding + (w * i) / Math.max(points.length - 1, 1);
+                        const y = padding + h - ((points[i] - minV) / range) * h;
+                        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+
+                    // dots
+                    ctx.fillStyle = '#3498db';
+                    for (let i = 0; i < points.length; i++) {
+                        const x = padding + (w * i) / Math.max(points.length - 1, 1);
+                        const y = padding + h - ((points[i] - minV) / range) * h;
+                        ctx.beginPath();
+                        ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    // y labels
+                    ctx.fillStyle = '#666';
+                    ctx.font = '12px sans-serif';
+                    ctx.fillText(String(maxV), 6, padding + 6);
+                    ctx.fillText(String(minV), 6, padding + h);
+
+                    // x labels (show only a few)
+                    const step = Math.ceil(labels.length / 6);
+                    for (let i = 0; i < labels.length; i += step) {
+                        const x = padding + (w * i) / Math.max(labels.length - 1, 1);
+                        ctx.fillText(labels[i].slice(5), x - 12, padding + h + 18);
+                    }
+                }
+            }
+            ,
+            updated() {
+                // 每次 DOM 更新后，渲染图表
+                this.$nextTick(() => {
+                    this.messages.forEach((m, idx) => {
+                        if (m.chartData && m.chartData.labels && m.chartData.series) {
+                            this.renderLineChart('chart-' + idx, m.chartData.labels, m.chartData.series);
+                        }
+                    });
+                });
+            }
+        });
+    </script>
+</body>
+</html>

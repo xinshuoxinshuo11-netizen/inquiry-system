@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>数据清洗管理 - 询价复用系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <nav class="navbar">
+            <div class="brand">询价复用系统 (Demo)</div>
+            <div class="links">
+                <a href="/">智能助手</a>
+                <a href="/search_page">历史检索</a>
+                <a href="/upload_page">上传归档</a>
+                <a href="/stats_page">统计台账</a>
+                <a href="/admin" class="active">数据清洗</a>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div class="card">
+                <h2>数据清洗管理</h2>
+                <p class="muted">用于清理数据库中的重复记录，提高数据质量</p>
+                
+                <div class="cleanup-info">
+                    <h3>清洗规则</h3>
+                    <ul>
+                        <li><strong>重复判断标准</strong>：材料名称 + 规格 + 地区 + 价格 + 报价日期 完全相同</li>
+                        <li><strong>保留策略</strong>：每组重复记录中保留最早创建的一条</li>
+                        <li><strong>标准化处理</strong>：自动去除空格，统一大小写，价格保留2位小数</li>
+                    </ul>
+                </div>
+
+                <div class="cleanup-actions">
+                    <h3>执行清洗</h3>
+                    <div class="form-actions">
+                        <button @click="executeCleanup" :disabled="isLoading" class="btn-danger">
+                            {{ isLoading ? '清洗中...' : '立即执行数据清洗' }}
+                        </button>
+                    </div>
+                </div>
+
+                <div v-if="cleanupResult" class="cleanup-result">
+                    <h3>清洗结果</h3>
+                    <div :class="['result-message', cleanupResult.code === 200 ? 'success' : 'error']">
+                        {{ cleanupResult.message }}
+                    </div>
+                    <div v-if="cleanupResult.cleanedCount !== undefined" class="result-details">
+                        <p><strong>清理记录数：</strong> {{ cleanupResult.cleanedCount }} 条</p>
+                    </div>
+                </div>
+
+                <div class="cleanup-tips">
+                    <h3>使用建议</h3>
+                    <ul>
+                        <li>建议在业务低峰期执行数据清洗</li>
+                        <li>清洗前请确保已备份重要数据</li>
+                        <li>清洗操作不可逆，请谨慎操作</li>
+                        <li>清洗完成后建议重新启动应用</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            data: {
+                isLoading: false,
+                cleanupResult: null
+            },
+            methods: {
+                async executeCleanup() {
+                    this.isLoading = true;
+                    this.cleanupResult = null;
+                    
+                    try {
+                        const response = await axios.post('/api/admin/cleanup');
+                        this.cleanupResult = response.data;
+                    } catch (error) {
+                        this.cleanupResult = {
+                            code: 500,
+                            message: '清洗失败：' + (error.response?.data?.message || error.message)
+                        };
+                    } finally {
+                        this.isLoading = false;
+                    }
+                }
+            }
+        });
+    </script>
+
+    <style>
+        .cleanup-info ul {
+            margin-left: 1.5rem;
+            line-height: 1.6;
+        }
+        
+        .cleanup-info li {
+            margin-bottom: 0.5rem;
+        }
+        
+        .cleanup-actions {
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        
+        .btn-danger:hover:not(:disabled) {
+            background: #c82333;
+        }
+        
+        .btn-danger:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        .cleanup-result {
+            margin: 2rem 0;
+            padding: 1.5rem;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        
+        .result-message {
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+        
+        .result-message.success {
+            color: #28a745;
+        }
+        
+        .result-message.error {
+            color: #dc3545;
+        }
+        
+        .result-details {
+            background: white;
+            padding: 1rem;
+            border-radius: 4px;
+            border: 1px solid #e9ecef;
+        }
+        
+        .cleanup-tips {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 8px;
+        }
+        
+        .cleanup-tips ul {
+            margin-left: 1.5rem;
+            color: #856404;
+        }
+        
+        .cleanup-tips li {
+            margin-bottom: 0.5rem;
+        }
+    </style>
+</body>
+</html><!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>数据清洗管理 - 询价复用系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <nav class="navbar">
+            <div class="brand">询价复用系统 (Demo)</div>
+            <div class="links">
+                <a href="/">智能助手</a>
+                <a href="/search_page">历史检索</a>
+                <a href="/upload_page">上传归档</a>
+                <a href="/stats_page">统计台账</a>
+                <a href="/admin" class="active">数据清洗</a>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div class="card">
+                <h2>数据清洗管理</h2>
+                <p class="muted">用于清理数据库中的重复记录，提高数据质量</p>
+                
+                <div class="cleanup-info">
+                    <h3>清洗规则</h3>
+                    <ul>
+                        <li><strong>重复判断标准</strong>：材料名称 + 规格 + 地区 + 价格 + 报价日期 完全相同</li>
+                        <li><strong>保留策略</strong>：每组重复记录中保留最早创建的一条</li>
+                        <li><strong>标准化处理</strong>：自动去除空格，统一大小写，价格保留2位小数</li>
+                    </ul>
+                </div>
+
+                <div class="cleanup-actions">
+                    <h3>执行清洗</h3>
+                    <div class="form-actions">
+                        <button @click="executeCleanup" :disabled="isLoading" class="btn-danger">
+                            {{ isLoading ? '清洗中...' : '立即执行数据清洗' }}
+                        </button>
+                    </div>
+                </div>
+
+                <div v-if="cleanupResult" class="cleanup-result">
+                    <h3>清洗结果</h3>
+                    <div :class="['result-message', cleanupResult.code === 200 ? 'success' : 'error']">
+                        {{ cleanupResult.message }}
+                    </div>
+                    <div v-if="cleanupResult.cleanedCount !== undefined" class="result-details">
+                        <p><strong>清理记录数：</strong> {{ cleanupResult.cleanedCount }} 条</p>
+                    </div>
+                </div>
+
+                <div class="cleanup-tips">
+                    <h3>使用建议</h3>
+                    <ul>
+                        <li>建议在业务低峰期执行数据清洗</li>
+                        <li>清洗前请确保已备份重要数据</li>
+                        <li>清洗操作不可逆，请谨慎操作</li>
+                        <li>清洗完成后建议重新启动应用</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            data: {
+                isLoading: false,
+                cleanupResult: null
+            },
+            methods: {
+                async executeCleanup() {
+                    this.isLoading = true;
+                    this.cleanupResult = null;
+                    
+                    try {
+                        const response = await axios.post('/api/admin/cleanup');
+                        this.cleanupResult = response.data;
+                    } catch (error) {
+                        this.cleanupResult = {
+                            code: 500,
+                            message: '清洗失败：' + (error.response?.data?.message || error.message)
+                        };
+                    } finally {
+                        this.isLoading = false;
+                    }
+                }
+            }
+        });
+    </script>
+
+    <style>
+        .cleanup-info ul {
+            margin-left: 1.5rem;
+            line-height: 1.6;
+        }
+        
+        .cleanup-info li {
+            margin-bottom: 0.5rem;
+        }
+        
+        .cleanup-actions {
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        
+        .btn-danger:hover:not(:disabled) {
+            background: #c82333;
+        }
+        
+        .btn-danger:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        .cleanup-result {
+            margin: 2rem 0;
+            padding: 1.5rem;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        
+        .result-message {
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+        
+        .result-message.success {
+            color: #28a745;
+        }
+        
+        .result-message.error {
+            color: #dc3545;
+        }
+        
+        .result-details {
+            background: white;
+            padding: 1rem;
+            border-radius: 4px;
+            border: 1px solid #e9ecef;
+        }
+        
+        .cleanup-tips {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 8px;
+        }
+        
+        .cleanup-tips ul {
+            margin-left: 1.5rem;
+            color: #856404;
+        }
+        
+        .cleanup-tips li {
+            margin-bottom: 0.5rem;
+        }
+    </style>
+</body>
+</html><!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>数据清洗管理 - 询价复用系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <nav class="navbar">
+            <div class="brand">询价复用系统 (Demo)</div>
+            <div class="links">
+                <a href="/">智能助手</a>
+                <a href="/search_page">历史检索</a>
+                <a href="/upload_page">上传归档</a>
+                <a href="/stats_page">统计台账</a>
+                <a href="/admin" class="active">数据清洗</a>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div class="card">
+                <h2>数据清洗管理</h2>
+                <p class="muted">用于清理数据库中的重复记录，提高数据质量</p>
+                
+                <div class="cleanup-info">
+                    <h3>清洗规则</h3>
+                    <ul>
+                        <li><strong>重复判断标准</strong>：材料名称 + 规格 + 地区 + 价格 + 报价日期 完全相同</li>
+                        <li><strong>保留策略</strong>：每组重复记录中保留最早创建的一条</li>
+                        <li><strong>标准化处理</strong>：自动去除空格，统一大小写，价格保留2位小数</li>
+                    </ul>
+                </div>
+
+                <div class="cleanup-actions">
+                    <h3>执行清洗</h3>
+                    <div class="form-actions">
+                        <button @click="executeCleanup" :disabled="isLoading" class="btn-danger">
+                            {{ isLoading ? '清洗中...' : '立即执行数据清洗' }}
+                        </button>
+                    </div>
+                </div>
+
+                <div v-if="cleanupResult" class="cleanup-result">
+                    <h3>清洗结果</h3>
+                    <div :class="['result-message', cleanupResult.code === 200 ? 'success' : 'error']">
+                        {{ cleanupResult.message }}
+                    </div>
+                    <div v-if="cleanupResult.cleanedCount !== undefined" class="result-details">
+                        <p><strong>清理记录数：</strong> {{ cleanupResult.cleanedCount }} 条</p>
+                    </div>
+                </div>
+
+                <div class="cleanup-tips">
+                    <h3>使用建议</h3>
+                    <ul>
+                        <li>建议在业务低峰期执行数据清洗</li>
+                        <li>清洗前请确保已备份重要数据</li>
+                        <li>清洗操作不可逆，请谨慎操作</li>
+                        <li>清洗完成后建议重新启动应用</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            data: {
+                isLoading: false,
+                cleanupResult: null
+            },
+            methods: {
+                async executeCleanup() {
+                    this.isLoading = true;
+                    this.cleanupResult = null;
+                    
+                    try {
+                        const response = await axios.post('/api/admin/cleanup');
+                        this.cleanupResult = response.data;
+                    } catch (error) {
+                        this.cleanupResult = {
+                            code: 500,
+                            message: '清洗失败：' + (error.response?.data?.message || error.message)
+                        };
+                    } finally {
+                        this.isLoading = false;
+                    }
+                }
+            }
+        });
+    </script>
+
+    <style>
+        .cleanup-info ul {
+            margin-left: 1.5rem;
+            line-height: 1.6;
+        }
+        
+        .cleanup-info li {
+            margin-bottom: 0.5rem;
+        }
+        
+        .cleanup-actions {
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        
+        .btn-danger:hover:not(:disabled) {
+            background: #c82333;
+        }
+        
+        .btn-danger:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        .cleanup-result {
+            margin: 2rem 0;
+            padding: 1.5rem;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        
+        .result-message {
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+        
+        .result-message.success {
+            color: #28a745;
+        }
+        
+        .result-message.error {
+            color: #dc3545;
+        }
+        
+        .result-details {
+            background: white;
+            padding: 1rem;
+            border-radius: 4px;
+            border: 1px solid #e9ecef;
+        }
+        
+        .cleanup-tips {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 8px;
+        }
+        
+        .cleanup-tips ul {
+            margin-left: 1.5rem;
+            color: #856404;
+        }
+        
+        .cleanup-tips li {
+            margin-bottom: 0.5rem;
+        }
+    </style>
+</body>
+</html><!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>数据清洗管理 - 询价复用系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <nav class="navbar">
+            <div class="brand">询价复用系统 (Demo)</div>
+            <div class="links">
+                <a href="/">智能助手</a>
+                <a href="/search_page">历史检索</a>
+                <a href="/upload_page">上传归档</a>
+                <a href="/stats_page">统计台账</a>
+                <a href="/admin" class="active">数据清洗</a>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div class="card">
+                <h2>数据清洗管理</h2>
+                <p class="muted">用于清理数据库中的重复记录，提高数据质量</p>
+                
+                <div class="cleanup-info">
+                    <h3>清洗规则</h3>
+                    <ul>
+                        <li><strong>重复判断标准</strong>：材料名称 + 规格 + 地区 + 价格 + 报价日期 完全相同</li>
+                        <li><strong>保留策略</strong>：每组重复记录中保留最早创建的一条</li>
+                        <li><strong>标准化处理</strong>：自动去除空格，统一大小写，价格保留2位小数</li>
+                    </ul>
+                </div>
+
+                <div class="cleanup-actions">
+                    <h3>执行清洗</h3>
+                    <div class="form-actions">
+                        <button @click="executeCleanup" :disabled="isLoading" class="btn-danger">
+                            {{ isLoading ? '清洗中...' : '立即执行数据清洗' }}
+                        </button>
+                    </div>
+                </div>
+
+                <div v-if="cleanupResult" class="cleanup-result">
+                    <h3>清洗结果</h3>
+                    <div :class="['result-message', cleanupResult.code === 200 ? 'success' : 'error']">
+                        {{ cleanupResult.message }}
+                    </div>
+                    <div v-if="cleanupResult.cleanedCount !== undefined" class="result-details">
+                        <p><strong>清理记录数：</strong> {{ cleanupResult.cleanedCount }} 条</p>
+                    </div>
+                </div>
+
+                <div class="cleanup-tips">
+                    <h3>使用建议</h3>
+                    <ul>
+                        <li>建议在业务低峰期执行数据清洗</li>
+                        <li>清洗前请确保已备份重要数据</li>
+                        <li>清洗操作不可逆，请谨慎操作</li>
+                        <li>清洗完成后建议重新启动应用</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            data: {
+                isLoading: false,
+                cleanupResult: null
+            },
+            methods: {
+                async executeCleanup() {
+                    this.isLoading = true;
+                    this.cleanupResult = null;
+                    
+                    try {
+                        const response = await axios.post('/api/admin/cleanup');
+                        this.cleanupResult = response.data;
+                    } catch (error) {
+                        this.cleanupResult = {
+                            code: 500,
+                            message: '清洗失败：' + (error.response?.data?.message || error.message)
+                        };
+                    } finally {
+                        this.isLoading = false;
+                    }
+                }
+            }
+        });
+    </script>
+
+    <style>
+        .cleanup-info ul {
+            margin-left: 1.5rem;
+            line-height: 1.6;
+        }
+        
+        .cleanup-info li {
+            margin-bottom: 0.5rem;
+        }
+        
+        .cleanup-actions {
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        
+        .btn-danger:hover:not(:disabled) {
+            background: #c82333;
+        }
+        
+        .btn-danger:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        .cleanup-result {
+            margin: 2rem 0;
+            padding: 1.5rem;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        
+        .result-message {
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+        
+        .result-message.success {
+            color: #28a745;
+        }
+        
+        .result-message.error {
+            color: #dc3545;
+        }
+        
+        .result-details {
+            background: white;
+            padding: 1rem;
+            border-radius: 4px;
+            border: 1px solid #e9ecef;
+        }
+        
+        .cleanup-tips {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 8px;
+        }
+        
+        .cleanup-tips ul {
+            margin-left: 1.5rem;
+            color: #856404;
+        }
+        
+        .cleanup-tips li {
+            margin-bottom: 0.5rem;
+        }
+    </style>
+</body>
+</html><!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>数据清洗管理 - 询价复用系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <nav class="navbar">
+            <div class="brand">询价复用系统 (Demo)</div>
+            <div class="links">
+                <a href="/">智能助手</a>
+                <a href="/search_page">历史检索</a>
+                <a href="/upload_page">上传归档</a>
+                <a href="/stats_page">统计台账</a>
+                <a href="/admin" class="active">数据清洗</a>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div class="card">
+                <h2>数据清洗管理</h2>
+                <p class="muted">用于清理数据库中的重复记录，提高数据质量</p>
+                
+                <div class="cleanup-info">
+                    <h3>清洗规则</h3>
+                    <ul>
+                        <li><strong>重复判断标准</strong>：材料名称 + 规格 + 地区 + 价格 + 报价日期 完全相同</li>
+                        <li><strong>保留策略</strong>：每组重复记录中保留最早创建的一条</li>
+                        <li><strong>标准化处理</strong>：自动去除空格，统一大小写，价格保留2位小数</li>
+                    </ul>
+                </div>
+
+                <div class="cleanup-actions">
+                    <h3>执行清洗</h3>
+                    <div class="form-actions">
+                        <button @click="executeCleanup" :disabled="isLoading" class="btn-danger">
+                            {{ isLoading ? '清洗中...' : '立即执行数据清洗' }}
+                        </button>
+                    </div>
+                </div>
+
+                <div v-if="cleanupResult" class="cleanup-result">
+                    <h3>清洗结果</h3>
+                    <div :class="['result-message', cleanupResult.code === 200 ? 'success' : 'error']">
+                        {{ cleanupResult.message }}
+                    </div>
+                    <div v-if="cleanupResult.cleanedCount !== undefined" class="result-details">
+                        <p><strong>清理记录数：</strong> {{ cleanupResult.cleanedCount }} 条</p>
+                    </div>
+                </div>
+
+                <div class="cleanup-tips">
+                    <h3>使用建议</h3>
+                    <ul>
+                        <li>建议在业务低峰期执行数据清洗</li>
+                        <li>清洗前请确保已备份重要数据</li>
+                        <li>清洗操作不可逆，请谨慎操作</li>
+                        <li>清洗完成后建议重新启动应用</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            data: {
+                isLoading: false,
+                cleanupResult: null
+            },
+            methods: {
+                async executeCleanup() {
+                    this.isLoading = true;
+                    this.cleanupResult = null;
+                    
+                    try {
+                        const response = await axios.post('/api/admin/cleanup');
+                        this.cleanupResult = response.data;
+                    } catch (error) {
+                        this.cleanupResult = {
+                            code: 500,
+                            message: '清洗失败：' + (error.response?.data?.message || error.message)
+                        };
+                    } finally {
+                        this.isLoading = false;
+                    }
+                }
+            }
+        });
+    </script>
+
+    <style>
+        .cleanup-info ul {
+            margin-left: 1.5rem;
+            line-height: 1.6;
+        }
+        
+        .cleanup-info li {
+            margin-bottom: 0.5rem;
+        }
+        
+        .cleanup-actions {
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        
+        .btn-danger:hover:not(:disabled) {
+            background: #c82333;
+        }
+        
+        .btn-danger:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        .cleanup-result {
+            margin: 2rem 0;
+            padding: 1.5rem;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        
+        .result-message {
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+        
+        .result-message.success {
+            color: #28a745;
+        }
+        
+        .result-message.error {
+            color: #dc3545;
+        }
+        
+        .result-details {
+            background: white;
+            padding: 1rem;
+            border-radius: 4px;
+            border: 1px solid #e9ecef;
+        }
+        
+        .cleanup-tips {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 8px;
+        }
+        
+        .cleanup-tips ul {
+            margin-left: 1.5rem;
+            color: #856404;
+        }
+        
+        .cleanup-tips li {
+            margin-bottom: 0.5rem;
+        }
+    </style>
+</body>
+</html>
